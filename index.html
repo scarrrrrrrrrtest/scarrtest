@@ -59,6 +59,7 @@
     border-bottom:1px solid rgba(22,21,29,0.1);
   }
   .mark{ display:flex; align-items:center; gap:10px; }
+  .mark svg{ width:16px; height:16px; }
   .mark .word{
     font-family:var(--font-headline); font-size:14px; letter-spacing:0.35em;
     text-transform:uppercase; color:var(--midnight);
@@ -89,23 +90,21 @@
     font-size:10px; letter-spacing:0.18em; text-transform:uppercase; color:var(--midnight); opacity:.45;
   }
 
-  /* ---------- masonry grid (JS-computed, true masonry, no cropping) ---------- */
+  /* ---------- masonry grid ---------- */
   .grid-wrap{ max-width:1800px; margin:0 auto; padding:0 40px 120px; }
   .masonry{
-    display:grid;
-    grid-template-columns:repeat(2, 1fr);
-    grid-auto-rows:8px;
-    gap:18px;
+    column-count:2;
+    column-gap:18px;
   }
-  @media (min-width:640px){ .masonry{ grid-template-columns:repeat(3, 1fr); } }
-  @media (min-width:1000px){ .masonry{ grid-template-columns:repeat(4, 1fr); } }
-  @media (min-width:1500px){ .masonry{ grid-template-columns:repeat(5, 1fr); } }
+  @media (min-width:640px){ .masonry{ column-count:3; } }
+  @media (min-width:1000px){ .masonry{ column-count:4; } }
+  @media (min-width:1500px){ .masonry{ column-count:5; } }
 
   .cell{
-    position:relative; overflow:hidden; background:var(--ice-flow);
-    cursor:pointer; grid-column:span 1;
+    position:relative; overflow:hidden; background:var(--paper-2, var(--ice-flow));
+    cursor:pointer; margin:0 0 18px; break-inside:avoid;
+    display:block; width:100%;
   }
-  .cell.wide{ grid-column:span 2; }
   .cell img{
     width:100%; height:auto; display:block; /* natural aspect ratio — never cropped */
     opacity:0; transform:translateY(14px) scale(1.01);
@@ -119,6 +118,35 @@
     transition:box-shadow .3s ease;
   }
   .cell:hover .frame{ box-shadow: inset 0 0 0 1px rgba(245,245,245,.35); }
+
+  /* stagger the fade-in per row so the grid feels alive as it builds */
+  .cell:nth-child(3n+1) img{ transition-delay:.02s; }
+  .cell:nth-child(3n+2) img{ transition-delay:.08s; }
+  .cell:nth-child(3n+3) img{ transition-delay:.14s; }
+
+  /* ---------- feature break (full-bleed pause between the two acts) ---------- */
+  .feature{
+    max-width:1800px; margin:10px auto 46px; padding:0 40px;
+  }
+  .feature-inner{
+    position:relative; overflow:hidden; cursor:pointer; background:var(--ice-flow);
+    max-height:78vh;
+  }
+  .feature-inner img{
+    width:100%; height:100%; max-height:78vh; object-fit:cover; display:block;
+    opacity:0; transform:scale(1.04);
+    transition:opacity 1.1s var(--ease), transform 1.4s var(--ease);
+  }
+  .feature-inner.loaded img{ opacity:1; transform:scale(1); }
+  .feature-caption{
+    position:absolute; left:24px; bottom:20px; z-index:2;
+    font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--off-white);
+    text-shadow:0 1px 6px rgba(0,0,0,.5);
+  }
+  .section-label{
+    max-width:1800px; margin:0 auto; padding:0 40px 20px;
+    font-size:10px; letter-spacing:.28em; text-transform:uppercase; color:var(--midnight); opacity:.4;
+  }
 
   /* ---------- footer ---------- */
   footer{
@@ -164,6 +192,10 @@
 
 <header>
   <a href="https://scarrjewelry.com/" class="mark">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M32 6 C18 8, 9 18, 12 30 C13.5 34.5, 17 36.5, 19.5 34 C21 32.5, 20 29.5, 17.5 29 C13 28, 10 24, 12 19"
+            stroke="#16151D" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    </svg>
     <span class="word">Scarr</span>
   </a>
   <a href="https://scarrjewelry.com/collections" class="back-link">
@@ -177,8 +209,21 @@
   <div class="hero-count"><span id="pieceCount">—</span> Pieces</div>
 </section>
 
+<div class="section-label">I — Close</div>
 <div class="grid-wrap">
-  <div class="masonry" id="galleryGrid"><!-- populated by JS --></div>
+  <div class="masonry" id="gridA"><!-- populated by JS --></div>
+</div>
+
+<div class="feature">
+  <div class="feature-inner" id="featureCell">
+    <img id="featureImg" loading="lazy" alt="Scarr Jewelry editorial">
+    <span class="feature-caption">Worn, not displayed</span>
+  </div>
+</div>
+
+<div class="section-label">II — Worn</div>
+<div class="grid-wrap">
+  <div class="masonry" id="gridB"><!-- populated by JS --></div>
 </div>
 
 <footer>
@@ -201,31 +246,37 @@
 document.getElementById('year').textContent = new Date().getFullYear();
 
 /* ===================================================================
-   GALLERY IMAGE LIST
+   GALLERY IMAGE LIST — curated order
    -------------------------------------------------------------------
    List your image filenames here exactly as they are in the /images
-   folder (original names are fine — no renaming needed). To add more
-   photos later, just upload the file and add one line below, in
-   whatever order you like — the layout below handles the rest
-   automatically (varied widths, true masonry, no cropping, no manual
-   sizing needed no matter how many photos you add).
+   folder (original names are fine — no renaming needed). To add a
+   new photo later: just upload the file to /images and add its
+   filename as one more line below, in whichever act makes sense.
+
+   ACT_A = close, intimate detail shots (worn near the face/neck)
+   FEATURE = one full-width editorial pause between the two acts
+   ACT_B = statement pieces & editorial / lifestyle shots
    =================================================================== */
-const IMAGE_FILES = [
-  'SofiaJewelry-StellaPetrova_1.jpg',
-  'SofiaJewelry-StellaPetrova_8.2.jpg',
-  'SofiaJewelry-StellaPetrova_9.2.jpg',
-  'SofiaJewelry-StellaPetrova_23.jpg',
-  'SofiaJewelry-StellaPetrova_25.jpg',
-  'SofiaJewelry-StellaPetrova_14.1.jpg',
-  'SofiaJewelry-StellaPetrova_13.2.jpg',
-  'SofiaJewelry-StellaPetrova_16.2.jpg',
-  'SofiaJewelry-StellaPetrova_3.jpg',
-  'SofiaJewelry-StellaPetrova_17.1.jpg',
-  'SofiaJewelry-StellaPetrova_11.1.jpg',
-  'SofiaJewelry-StellaPetrova_15.1.jpg',
-  'SofiaJewelry-StellaPetrova_18.1.jpg',
-  'SofiaJewelry-StellaPetrova_-66.jpg',
-  'SofiaJewelry-StellaPetrova_21.2.jpg'
+const ACT_A = [
+  'SofiaJewelry-StellaPetrova_1.jpg',    // silhouette, emerald pendant
+  'SofiaJewelry-StellaPetrova_8.2.jpg',  // cross pendant, low light
+  'SofiaJewelry-StellaPetrova_9.2.jpg',  // cross pendant, macro on fur
+  'SofiaJewelry-StellaPetrova_23.jpg',   // earrings + necklace + ring portrait
+  'SofiaJewelry-StellaPetrova_25.jpg',   // earring, profile macro
+  'SofiaJewelry-StellaPetrova_14.1.jpg', // necklace macro at collarbone
+  'SofiaJewelry-StellaPetrova_16.2.jpg'  // necklace macro, continued
+];
+
+const FEATURE = 'SofiaJewelry-StellaPetrova_13.2.jpg'; // fur coat + champagne, editorial
+
+const ACT_B = [
+  'SofiaJewelry-StellaPetrova_3.jpg',    // ring + cuff, portrait
+  'SofiaJewelry-StellaPetrova_17.1.jpg', // signet ring, hands in fur
+  'SofiaJewelry-StellaPetrova_11.1.jpg', // fur + cigarette holder, editorial
+  'SofiaJewelry-StellaPetrova_15.1.jpg', // statement necklace, profile
+  'SofiaJewelry-StellaPetrova_18.1.jpg', // statement necklace, front
+  'SofiaJewelry-StellaPetrova_-66.jpg',  // pendant, back detail
+  'SofiaJewelry-StellaPetrova_21.2.jpg'  // heart pendant, back detail
 ];
 
 function pad(n){ return n < 10 ? '0'+n : ''+n; }
@@ -239,63 +290,56 @@ function tryLoad(src){
   });
 }
 
-const grid = document.getElementById('galleryGrid');
-let cells = []; // { el, imgEl }
-
-/* Automatic rhythm: roughly one "wide" (2-column) feature cell out of every
-   5, offset so they never land in the same visual lane twice in a row.
-   This keeps working no matter how many photos get added later — nothing
-   to configure by hand. */
-function isWide(index){
-  return index % 5 === 2;
+function appendCell(grid, src, globalIndex){
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML =
+    '<img loading="lazy" alt="Scarr Jewelry — piece ' + pad(globalIndex+1) + '">' +
+    '<span class="frame"></span>';
+  const imgEl = cell.querySelector('img');
+  imgEl.src = src;
+  imgEl.addEventListener('load', () => cell.classList.add('loaded'));
+  cell.addEventListener('click', () => openLB(globalIndex));
+  grid.appendChild(cell);
 }
 
 async function buildGallery(){
-  const found = [];
-  for(const filename of IMAGE_FILES){
+  const gridA = document.getElementById('gridA');
+  const gridB = document.getElementById('gridB');
+  const featureCell = document.getElementById('featureCell');
+  const featureImg = document.getElementById('featureImg');
+
+  const foundA = [];
+  for(const filename of ACT_A){
     const src = await tryLoad('images/' + filename);
-    if(src) found.push(src);
+    if(src) foundA.push(src);
   }
-  document.getElementById('pieceCount').textContent = found.length || '—';
 
-  found.forEach((src, idx) => {
-    const cell = document.createElement('div');
-    cell.className = 'cell' + (isWide(idx) ? ' wide' : '');
-    cell.innerHTML =
-      '<img loading="lazy" alt="Scarr Jewelry — piece ' + pad(idx+1) + '">' +
-      '<span class="frame"></span>';
-    const imgEl = cell.querySelector('img');
-    cell.addEventListener('click', () => openLB(idx));
-    grid.appendChild(cell);
-    cells.push({ el: cell, imgEl });
+  const featureSrc = await tryLoad('images/' + FEATURE);
 
-    imgEl.addEventListener('load', () => {
-      cell.classList.add('loaded');
-      layoutOne(cells.length - 1);
-    });
-    imgEl.src = src;
-  });
+  const foundB = [];
+  for(const filename of ACT_B){
+    const src = await tryLoad('images/' + filename);
+    if(src) foundB.push(src);
+  }
 
-  window.__galleryImages = found;
-  window.addEventListener('resize', debounce(relayoutAll, 150));
-}
+  const all = [...foundA, ...(featureSrc ? [featureSrc] : []), ...foundB];
+  document.getElementById('pieceCount').textContent = all.length || '—';
 
-function layoutOne(i){
-  const { el } = cells[i];
-  const rowHeight = 8; // matches grid-auto-rows
-  const gap = 18;
-  const height = el.getBoundingClientRect().height;
-  const span = Math.ceil((height + gap) / (rowHeight + gap));
-  el.style.gridRowEnd = 'span ' + span;
-}
+  foundA.forEach((src, i) => appendCell(gridA, src, i));
 
-function relayoutAll(){
-  cells.forEach((c, i) => layoutOne(i));
-}
+  if(featureSrc){
+    featureImg.src = featureSrc;
+    featureImg.addEventListener('load', () => featureCell.classList.add('loaded'));
+    featureCell.addEventListener('click', () => openLB(foundA.length));
+  } else {
+    document.querySelector('.feature').style.display = 'none';
+  }
 
-function debounce(fn, ms){
-  let t;
-  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+  const offsetB = foundA.length + (featureSrc ? 1 : 0);
+  foundB.forEach((src, i) => appendCell(gridB, src, offsetB + i));
+
+  window.__galleryImages = all;
 }
 
 /* ---------- kinetic hero headline ---------- */
